@@ -303,4 +303,85 @@ class XFlatTest extends XFlatTestUtils {
 
 		assertEquals(expected, XFlat.parseXml(getXml("ucsEquipementFan.xml"), properties, rootTag));
 	}
+
+	@Test
+	void testAbsentAttributeInOneRecord() throws Exception {
+		final String xml = "<root><list><disk dn=\"a\" size=\"1\" type=\"SSD\"/><disk dn=\"b\" size=\"2\"/></list></root>";
+
+		// Last, middle and first property
+		assertEquals(
+			asList(asList("a", "1", "SSD"), asList("b", "2", EMPTY)),
+			XFlat.parseXml(xml, "disk>dn;disk>size;disk>type", "/root/list")
+		);
+		assertEquals(
+			asList(asList("a", "SSD", "1"), asList("b", EMPTY, "2")),
+			XFlat.parseXml(xml, "disk>dn;disk>type;disk>size", "/root/list")
+		);
+		assertEquals(
+			asList(asList("SSD", "a", "1"), asList(EMPTY, "b", "2")),
+			XFlat.parseXml(xml, "disk>type;disk>dn;disk>size", "/root/list")
+		);
+
+		// Record tag on the element that holds the attributes
+		assertEquals(
+			asList(asList("a", "1", "SSD"), asList("b", "2", EMPTY)),
+			XFlat.parseXml(xml, ">dn;>size;>type", "/root/list/disk")
+		);
+
+		// Single property
+		assertEquals(asList(asList("SSD"), asList(EMPTY)), XFlat.parseXml(xml, "disk>type", "/root/list"));
+	}
+
+	@Test
+	void testAbsentAttributeInAllRecords() throws Exception {
+		final String xml = "<root><list><disk dn=\"a\" size=\"1\"/><disk dn=\"b\" size=\"2\"/></list></root>";
+
+		assertEquals(
+			asList(asList("a", EMPTY, "1"), asList("b", EMPTY, "2")),
+			XFlat.parseXml(xml, "disk>dn;disk>type;disk>size", "/root/list")
+		);
+		assertEquals(asList(asList(EMPTY), asList(EMPTY)), XFlat.parseXml(xml, "disk>type", "/root/list"));
+		assertEquals(
+			asList(asList(EMPTY, EMPTY), asList(EMPTY, EMPTY)),
+			XFlat.parseXml(xml, "disk>type;disk>model", "/root/list")
+		);
+
+		// Missing record tag
+		assertEquals(asList(emptyList()), XFlat.parseXml(xml, "disk>dn;disk>type", "/root/other"));
+	}
+
+	@Test
+	void testAbsentAttributeInSingleRecord() throws Exception {
+		final String xml = "<root><list><disk dn=\"a\" size=\"\"><free>5</free></disk></list></root>";
+
+		// Absent and empty attributes, present and absent child elements
+		assertEquals(
+			asList(asList("a", EMPTY, EMPTY, "5", EMPTY)),
+			XFlat.parseXml(xml, "disk>dn;disk>size;disk>type;disk/free;disk/used", "/root/list")
+		);
+		assertEquals(asList(asList(EMPTY)), XFlat.parseXml(xml, "disk>type", "/root/list"));
+	}
+
+	@Test
+	void testAbsentAttributeInNestedElements() throws Exception {
+		// The same attribute name is requested at two levels: a value must never move from one level to the other
+		final String xml =
+			"<root><list>" +
+			"<disk dn=\"a\"><volume name=\"v1\"/><volume size=\"2\"/></disk>" +
+			"<disk name=\"diskB\"><volume name=\"v3\" size=\"3\"/></disk>" +
+			"<disk dn=\"c\" name=\"diskC\"><volume/></disk>" +
+			"<disk/>" +
+			"</list></root>";
+
+		assertEquals(
+			asList(
+				asList("a", EMPTY, "v1", EMPTY),
+				asList("a", EMPTY, EMPTY, "2"),
+				asList(EMPTY, "diskB", "v3", "3"),
+				asList("c", "diskC", EMPTY, EMPTY),
+				asList(EMPTY, EMPTY, EMPTY, EMPTY)
+			),
+			XFlat.parseXml(xml, "disk>dn;disk>name;disk/volume>name;disk/volume>size", "/root/list")
+		);
+	}
 }

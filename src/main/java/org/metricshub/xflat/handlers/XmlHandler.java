@@ -146,10 +146,11 @@ public class XmlHandler {
 			if (pathElement instanceof SearchPathElementAttribute) {
 				final Element element = (Element) node;
 				final Attr attr = (Attr) element.getAttributes().getNamedItem(pathElement.getName());
-				final String value = attr != null ? attr.getValue() : null;
-				final SearchPathElementAttribute searchPathElementAttribute = (SearchPathElementAttribute) pathElement;
 
-				dataValues.put(searchPathElementAttribute.getId(), value);
+				// An absent attribute is left out of the values, like an absent element: ResultHandler sets an empty string
+				if (attr != null) {
+					dataValues.put(((SearchPathElementAttribute) pathElement).getId(), attr.getValue());
+				}
 
 				navigateNext(next, element, linkKey, dataValues);
 			} else {
